@@ -1258,8 +1258,8 @@ private fun ArticleReaderScreen(
                             Text(if (isSectionBookmarked) "Section bookmarked" else "Bookmark section", fontSize = 11.sp, color = Blue)
                         }
                     }
-                    var showNoteEditor by remember(story.title, index) { mutableStateOf(false) }
-                    var sectionNote by remember(story.title, index) {
+                    var showNoteEditor by remember(userId, story.title, index) { mutableStateOf(false) }
+                    var sectionNote by remember(userId, story.title, index) {
                         mutableStateOf(context.getSharedPreferences("updates_reader_notes_" + userId, android.content.Context.MODE_PRIVATE).getString(story.title + "::" + index, "") ?: "")
                     }
                     Spacer(Modifier.height(8.dp))
@@ -1276,7 +1276,20 @@ private fun ArticleReaderScreen(
                             title = { Text("Note · ${sections[index].title}") },
                             text = { OutlinedTextField(value = sectionNote, onValueChange = { sectionNote = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("Your personal note") }) },
                             confirmButton = { TextButton(onClick = { context.getSharedPreferences("updates_reader_notes_" + userId, android.content.Context.MODE_PRIVATE).edit().putString(story.title + "::" + index, sectionNote.trim()).apply(); CloudReadingRepository.saveReaderAnnotation(userId, story.title + "::" + index, sectionNote.trim(), onError = { android.util.Log.w("UPDATES_ANNOTATIONS", it) }); showNoteEditor = false }) { Text("Save") } },
-                            dismissButton = { TextButton(onClick = { showNoteEditor = false }) { Text("Cancel") } }
+                            dismissButton = {
+                                Row {
+                                    if (sectionNote.isNotBlank()) {
+                                        TextButton(onClick = {
+                                            sectionNote = ""
+                                            context.getSharedPreferences("updates_reader_notes_" + userId, android.content.Context.MODE_PRIVATE)
+                                                .edit().putString(story.title + "::" + index, "").apply()
+                                            CloudReadingRepository.saveReaderAnnotation(userId, story.title + "::" + index, "", onError = { android.util.Log.w("UPDATES_ANNOTATIONS", it) })
+                                            showNoteEditor = false
+                                        }) { Text("Delete note", color = Color(0xFF9A4D3A)) }
+                                    }
+                                    TextButton(onClick = { showNoteEditor = false }) { Text("Cancel") }
+                                }
+                            }
                         )
                     }
                 }
