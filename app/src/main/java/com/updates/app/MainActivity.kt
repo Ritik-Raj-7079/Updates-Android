@@ -643,7 +643,9 @@ private fun SyncCenterScreen(
     progressCount: Int,
     onRetry: () -> Unit
 ) {
-    val dateText = if (lastSyncMillis > 0L) java.text.SimpleDateFormat("dd MMM, hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(lastSyncMillis)) else "No successful sync this session"
+    val dateText = if (lastSyncMillis > 0L) java.text.SimpleDateFormat("dd MMM, hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(lastSyncMillis)) else "No successful sync yet"
+    val syncing = status.contains("syncing", ignoreCase = true) || status.contains("checking", ignoreCase = true) || status.contains("loading", ignoreCase = true)
+    val failed = status.contains("failed", ignoreCase = true) || status.contains("unavailable", ignoreCase = true)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         SectionTitle("Sync Center", "Manage your reading data across devices")
         Spacer(Modifier.height(12.dp))
@@ -653,9 +655,20 @@ private fun SyncCenterScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(if (userId.isBlank()) "Sign in to sync" else status, color = Color(0xFF263238), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(Modifier.height(4.dp))
-                Text("Last sync: $dateText", color = Color(0xFF4B5563), fontSize = 12.sp)
+                Text("Last successful sync: $dateText", color = Color(0xFF4B5563), fontSize = 12.sp)
+                if (failed) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Your locally stored reading data remains available. Check your internet connection and retry.", color = Color(0xFF9A4D3A), fontSize = 12.sp, lineHeight = 18.sp)
+                } else if (syncing) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Keep the app open while your reading data is being checked.", color = Color(0xFF52606D), fontSize = 12.sp)
+                }
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = onRetry, enabled = userId.isNotBlank()) { Icon(Icons.Filled.Refresh, null); Spacer(Modifier.width(6.dp)); Text("Sync now") }
+                Button(onClick = onRetry, enabled = userId.isNotBlank() && !syncing) {
+                    Icon(Icons.Filled.Refresh, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (syncing) "Syncing…" else "Sync now")
+                }
             }
         }
         Spacer(Modifier.height(14.dp))
