@@ -1132,6 +1132,10 @@ private fun ArticleReaderScreen(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val offlinePrefs = remember(userId) { context.getSharedPreferences("updates_offline_" + userId, android.content.Context.MODE_PRIVATE) }
+    var isOfflineSaved by remember(userId, story.title) {
+        mutableStateOf((offlinePrefs.getStringSet("offline_titles", emptySet()) ?: emptySet()).contains(story.title))
+    }
     DisposableEffect(story.title, lifecycleOwner) {
         val prefs = context.getSharedPreferences("updates_user_" + userId, android.content.Context.MODE_PRIVATE)
         var sessionStart = 0L
@@ -1183,13 +1187,20 @@ private fun ArticleReaderScreen(
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back", tint = foreground) }
             Text("UPDATES READER", color = foreground, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
             IconButton(onClick = {
-                val offlinePrefs = context.getSharedPreferences("updates_offline_" + userId, android.content.Context.MODE_PRIVATE)
-                val sectionsJson = org.json.JSONArray().apply { story.sections.forEach { section -> put(org.json.JSONObject().put("title", section.title).put("body", section.body)) } }
-                val storyJson = org.json.JSONObject().put("category", story.category).put("title", story.title).put("summary", story.summary).put("readTime", story.readTime).put("sections", sectionsJson).toString()
+                val offlineSections = if (story.sections.isNotEmpty()) story.sections else story.summary
+                    .split(Regex("\\n\\s*\\n"))
+                    .mapIndexedNotNull { index, text -> text.trim().takeIf { it.isNotBlank() }?.let { StorySection("Section ${index + 1}", it) } }
+                    .ifEmpty { listOf(StorySection("Reading content", story.summary.trim())) }
+                val sectionsJson = org.json.JSONArray().apply {
+                    offlineSections.forEach { section -> put(org.json.JSONObject().put("title", section.title).put("body", section.body)) }
+                }
+                val storyJson = org.json.JSONObject().put("category", story.category).put("title", story.title)
+                    .put("summary", story.summary).put("readTime", story.readTime).put("sections", sectionsJson).toString()
                 val titles = (offlinePrefs.getStringSet("offline_titles", emptySet()) ?: emptySet()).toMutableSet()
                 titles.add(story.title)
                 offlinePrefs.edit().putString("offline_story_" + story.title, storyJson).putStringSet("offline_titles", titles).apply()
-            }) { Icon(Icons.Filled.Download, "Save for offline", tint = Blue) }
+                isOfflineSaved = true
+            }) { Icon(if (isOfflineSaved) Icons.Filled.DownloadDone else Icons.Filled.Download, if (isOfflineSaved) "Saved offline" else "Save for offline", tint = if (isOfflineSaved) Color(0xFF536F60) else Blue) }
             IconButton(onClick = onSave) { Icon(if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, "Bookmark", tint = Blue) }
             IconButton(onClick = { readingTheme = (readingTheme + 1) % backgrounds.size }) { Icon(Icons.Filled.Palette, "Reading theme", tint = foreground) }
         }
