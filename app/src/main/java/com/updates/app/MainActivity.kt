@@ -1530,7 +1530,12 @@ private fun PersonalLibraryScreen(
                 val context = androidx.compose.ui.platform.LocalContext.current
                 val offlinePrefs = remember(userId) { context.getSharedPreferences("updates_offline_" + userId, android.content.Context.MODE_PRIVATE) }
                 var offlineTitles by remember(userId) { mutableStateOf((offlinePrefs.getStringSet("offline_titles", emptySet()) ?: emptySet()).toSet()) }
-                var deleteTitle by remember { mutableStateOf<String?>(null) }
+                var deleteTitle by remember(userId) { mutableStateOf<String?>(null) }
+                LaunchedEffect(section, userId) {
+                    if (section == "Offline") {
+                        offlineTitles = (offlinePrefs.getStringSet("offline_titles", emptySet()) ?: emptySet()).toSet()
+                    }
+                }
                 val offlineEntries = remember(offlineTitles) {
                     offlineTitles.mapNotNull { title ->
                         runCatching {
@@ -1543,10 +1548,23 @@ private fun PersonalLibraryScreen(
                         }.getOrNull()
                     }
                 }
+                val validOfflineTitles = offlineEntries.map { it.second }.toSet()
+                val invalidOfflineTitles = offlineTitles - validOfflineTitles
                 val totalBytes = offlineEntries.sumOf { it.third }
                 val sizeLabel = if (totalBytes < 1024L * 1024L) "${"%.1f".format(totalBytes / 1024.0)} KB" else "${"%.2f".format(totalBytes / (1024.0 * 1024.0))} MB"
                 Column(Modifier.fillMaxSize()) {
                     Text("${offlineEntries.size} articles · $sizeLabel used", color = Color.Gray, fontSize = 12.sp)
+                    if (invalidOfflineTitles.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("${invalidOfflineTitles.size} offline item(s) could not be opened. You can remove their damaged or missing entries.", color = Color(0xFF9A4D3A), fontSize = 12.sp, lineHeight = 18.sp)
+                        TextButton(onClick = {
+                            val editor = offlinePrefs.edit()
+                            invalidOfflineTitles.forEach { editor.remove("offline_story_" + it) }
+                            val remaining = (offlineTitles - invalidOfflineTitles).toSet()
+                            editor.putStringSet("offline_titles", remaining).apply()
+                            offlineTitles = remaining
+                        }) { Text("Clean unavailable items", color = Color(0xFF9A4D3A)) }
+                    }
                     Spacer(Modifier.height(10.dp))
                     if (offlineEntries.isEmpty()) Text("No offline articles yet. Open an article and tap the download icon to save it for offline reading.", color = Color.Gray, fontSize = 13.sp, modifier = Modifier.padding(top = 18.dp))
                     else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
