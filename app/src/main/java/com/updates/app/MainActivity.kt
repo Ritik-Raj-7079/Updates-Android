@@ -331,7 +331,10 @@ private fun UpdatesApp(
                 }
             )
         } else if (openedStory != null) {
-            ArticleReaderScreen(
+            // Give each account/article its own reader composition so LazyListState
+            // is recreated with that article's saved section position.
+            key(userId, openedStory!!.title) {
+                ArticleReaderScreen(
                 story = openedStory!!,
                 userId = userId,
                 isSaved = openedStory!!.title in saved,
@@ -348,7 +351,8 @@ private fun UpdatesApp(
                     saved = if (title in saved) saved - title else saved + title
                     onReadingDataChange(saved, savedBooks, readingHistory)
                 }
-            )
+                )
+            }
         } else {
             MainDashboard(
                 selectedTab = selectedTab,
