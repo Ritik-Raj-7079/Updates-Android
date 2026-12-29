@@ -179,6 +179,13 @@ private fun UpdatesApp(
             storyProgress = (storyProgress.keys + cloudData.storyProgress.keys).associateWith { title ->
                 maxOf(storyProgress[title] ?: 0, cloudData.storyProgress[title] ?: 0)
             }
+            // Persist the merged cloud/local progress to this account's device storage.
+            // This restores progress after reinstall or sign-in on another device.
+            val mergedProgressJson = JSONObject().apply {
+                storyProgress.forEach { (title, position) -> put(title, position.coerceAtLeast(0)) }
+            }
+            appContext.getSharedPreferences("updates_user_" + userId, android.content.Context.MODE_PRIVATE)
+                .edit().putString("story_reading_progress", mergedProgressJson.toString()).apply()
             onReadingDataChange(saved, savedBooks, readingHistory)
             cloudSyncStatus = "Reading library synced"
             lastSyncMillis = System.currentTimeMillis()
