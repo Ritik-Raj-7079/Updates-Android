@@ -92,8 +92,10 @@ object CloudReadingRepository {
             (snapshot.get("annotations") as? Map<*, *>)?.forEach { (existingKey, existingValue) ->
                 if (existingKey is String && existingValue is String) annotations[existingKey] = existingValue
             }
-            if (value.isBlank()) annotations.remove(key.take(240))
-            else annotations[key.take(240)] = value.take(4000)
+            // Keep a tombstone for deletions so another device can learn that
+            // this annotation was intentionally removed instead of resurrecting
+            // an older local copy during the next sync.
+            annotations[key.take(240)] = value.take(4000)
             transaction.set(document, mapOf(
                 "annotations" to annotations,
                 "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
