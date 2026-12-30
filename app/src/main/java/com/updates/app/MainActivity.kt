@@ -1174,8 +1174,9 @@ private fun ArticleReaderScreen(
         androidx.compose.runtime.snapshotFlow { readerListState.firstVisibleItemIndex }
             .collect { onProgressChange(it) }
     }
-    var fontSize by remember { mutableFloatStateOf(17f) }
-    var readingTheme by remember { mutableStateOf(0) }
+    val readerSettingsPrefs = remember(userId) { context.getSharedPreferences("updates_reader_settings_" + userId, android.content.Context.MODE_PRIVATE) }
+    var fontSize by remember(userId) { mutableFloatStateOf(readerSettingsPrefs.getFloat("font_size", 17f).coerceIn(14f, 26f)) }
+    var readingTheme by remember(userId) { mutableStateOf(readerSettingsPrefs.getInt("reading_theme", 0).coerceIn(0, 2)) }
     val backgrounds = listOf(Color(0xFFF6F3E9), Color(0xFF17191C), Color(0xFFF2E8D5))
     val foreground = if (readingTheme == 1) Color(0xFFE8E8E8) else Navy
     val bodyColor = if (readingTheme == 1) Color(0xFFCCCCCC) else Color(0xFF303846)
@@ -1202,14 +1203,27 @@ private fun ArticleReaderScreen(
                 isOfflineSaved = true
             }) { Icon(if (isOfflineSaved) Icons.Filled.DownloadDone else Icons.Filled.Download, if (isOfflineSaved) "Saved offline" else "Save for offline", tint = if (isOfflineSaved) Color(0xFF536F60) else Blue) }
             IconButton(onClick = onSave) { Icon(if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, "Bookmark", tint = Blue) }
-            IconButton(onClick = { readingTheme = (readingTheme + 1) % backgrounds.size }) { Icon(Icons.Filled.Palette, "Reading theme", tint = foreground) }
+            IconButton(onClick = {
+                readingTheme = (readingTheme + 1) % backgrounds.size
+                readerSettingsPrefs.edit().putInt("reading_theme", readingTheme).apply()
+            }) { Icon(Icons.Filled.Palette, "Reading theme", tint = foreground) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Text size", color = bodyColor, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { if (fontSize > 14f) fontSize -= 1f }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Remove, "Decrease text", tint = Blue) }
+            IconButton(onClick = {
+                if (fontSize > 14f) {
+                    fontSize -= 1f
+                    readerSettingsPrefs.edit().putFloat("font_size", fontSize).apply()
+                }
+            }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Remove, "Decrease text", tint = Blue) }
             Text("${fontSize.toInt()} sp", color = bodyColor, fontSize = 12.sp)
-            IconButton(onClick = { if (fontSize < 26f) fontSize += 1f }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Add, "Increase text", tint = Blue) }
+            IconButton(onClick = {
+                if (fontSize < 26f) {
+                    fontSize += 1f
+                    readerSettingsPrefs.edit().putFloat("font_size", fontSize).apply()
+                }
+            }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Add, "Increase text", tint = Blue) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             LinearProgressIndicator(progress = { readerProgress }, modifier = Modifier.weight(1f).height(5.dp), color = Blue, trackColor = if (readingTheme == 1) Color.DarkGray else Color(0xFFDCE3EF))
